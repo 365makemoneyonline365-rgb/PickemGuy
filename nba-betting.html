@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA Betting Command Center v5.3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass {
+            background: rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .neon-green {
+            color: #00ff88;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+        .neon-red {
+            color: #ff3366;
+            text-shadow: 0 0 10px rgba(255, 51, 102, 0.5);
+        }
+        .neon-yellow {
+            color: #ffcc00;
+            text-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+        }
+        .grid-bg {
+            background-image: 
+                linear-gradient(rgba(0, 255, 136, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .pulse-glow {
+            animation: pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 255, 136, 0.2); }
+            50% { box-shadow: 0 0 40px rgba(0, 255, 136, 0.4); }
+        }
+        .slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .checklist-item {
+            transition: all 0.2s;
+        }
+        .checklist-item:hover {
+            transform: translateX(5px);
+            background: rgba(0, 255, 136, 0.1);
+        }
+        .checked {
+            background: rgba(0, 255, 136, 0.2);
+            border-left: 3px solid #00ff88;
+        }
+        .risk-high { border-left: 3px solid #ff3366; }
+        .risk-med { border-left: 3px solid #ffcc00; }
+        .risk-low { border-left: 3px solid #00ff88; }
+        .star-rating {
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+        .tab-active {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%);
+            color: #000;
+            font-weight: 800;
+        }
+        .calculator-display {
+            background: #0a0f1a;
+            border: 2px solid #1f2937;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: #1f2937;
+            border-radius: 5px;
+            height: 6px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #00ff88;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0,255,136,0.5);
+        }
+        .matrix-cell {
+            transition: all 0.2s;
+        }
+        .matrix-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen grid-bg">
+    <!-- Header -->
+    <header class="glass sticky top-0 z-50 border-b border-gray-800">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-green-400 to-green-600 rounded-lg flex items-center justify-center text-black font-bold text-xl">🏀</div>
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight">NBA BETTING <span class="neon-green">COMMAND CENTER</span></h1>
+                    <p class="text-xs text-gray-400 mono">v5.3 PROTOCOL // POST-ALL-STAR BREAK</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="text-right">
+                    <div class="text-xs text-gray-400">GAME DATE</div>
+                    <div class="text-lg font-bold mono" id="currentDate">FEB 19, 2026</div>
+                </div>
+                <button onclick="toggleAuditMode()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg border border-gray-600 text-sm font-bold transition">
+                    📊 AUDIT MODE
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="glass border-b border-gray-800 sticky top-[73px] z-40">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex space-x-1 overflow-x-auto">
+                <button onclick="switchTab('checklist')" class="tab-btn tab-active px-6 py-3 text-sm font-bold transition whitespace-nowrap" data-tab="checklist">
+                    ✅ CHECKLIST
+                </button>
+                <button onclick="switchTab('injury')" class="tab-btn px-6 py-3 text-sm font-bold text-gray-400 hover:text-white transition whitespace-nowrap" data-tab="injury">
+                    🏥 INJURY MATRIX
+                </button>
+                <button onclick="switchTab('games')" class="tab-btn px-6 py-3 text-sm font-bold text-gray-400 hover:text-white transition whitespace-nowrap" data-tab="games">
+                    🎮 GAME BREAKDOWN
+                </button>
+                <button onclick="switchTab('props')" class="tab-btn px-6 py-3 text-sm font-bold text-gray-400 hover:text-white transition whitespace-nowrap" data-tab="props">
+                    📈 PROP ANALYZER
+                </button>
+                <button onclick="switchTab('parlay')" class="tab-btn px-6 py-3 text-sm font-bold text-gray-400 hover:text-white transition whitespace-nowrap" data-tab="parlay">
+                    🎯 PARLAY BUILDER
+                </button>
+                <button onclick="switchTab('calculator')" class="tab-btn px-6 py-3 text-sm font-bold text-gray-400 hover:text-white transition whitespace-nowrap" data-tab="calculator">
+                    🧮 CALCULATORS
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6 pb-24">
+        
+        <!-- CHECKLIST TAB -->
+        <div id="checklist" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Pre-Analysis Checklist -->
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                        <span class="neon-green">HARDCODED RULES</span>
+                        <span class="text-xs bg-red-900 text-red-300 px-2 py-1 rounded">AUTO-FAIL</span>
+                    </h2>
+                    <div class="space-y-2" id="hardcodedRules">
+                        <!-- Rules injected by JS -->
+                    </div>
+                </div>
+
+                <!-- Verification Protocol -->
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                        <span class="neon-yellow">VERIFICATION PROTOCOL</span>
+                        <span class="text-xs bg-yellow-900 text-yellow-300 px-2 py-1 rounded">MANDATORY</span>
+                    </h2>
+                    <div class="space-y-2" id="verificationRules">
+                        <!-- Rules injected by JS -->
+                    </div>
+                </div>
+
+                <!-- v5.3 New Additions -->
+                <div class="glass rounded-xl p-6 lg:col-span-2">
+                    <h2 class="text-xl font-bold mb-4 neon-green">NEW v5.3 ADDITIONS</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="newAdditions">
+                        <!-- New features injected by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- INJURY MATRIX TAB -->
+        <div id="injury" class="tab-content hidden">
+            <div class="mb-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold">INJURY & INTEGRATION MATRIX v5.3</h2>
+                <button onclick="addTeam()" class="px-4 py-2 bg-green-600 hover:bg-green-500 text-black font-bold rounded-lg transition">
+                    + ADD TEAM
+                </button>
+            </div>
+            
+            <div class="overflow-x-auto glass rounded-xl">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-800 text-gray-400">
+                        <tr>
+                            <th class="p-3 text-left">TEAM</th>
+                            <th class="p-3 text-left">LAST GAME</th>
+                            <th class="p-3 text-left">REST</th>
+                            <th class="p-3 text-left">STAR INJURIES</th>
+                            <th class="p-3 text-left">RETURNING</th>
+                            <th class="p-3 text-left">INT RISK</th>
+                            <th class="p-3 text-left">CHEM</th>
+                            <th class="p-3 text-left">DEPTH</th>
+                            <th class="p-3 text-left">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="injuryMatrix" class="divide-y divide-gray-800">
+                        <!-- Teams injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Auto-Fade Protocol -->
+            <div class="mt-6 glass rounded-xl p-6">
+                <h3 class="text-lg font-bold mb-4 text-red-400">INJURY MANAGEMENT AUTO-FADE PROTOCOL</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-800">
+                            <tr>
+                                <th class="p-3 text-left">PLAYER</th>
+                                <th class="p-3 text-left">STATUS</th>
+                                <th class="p-3 text-left">B2B</th>
+                                <th class="p-3 text-left">INJ MGMT</th>
+                                <th class="p-3 text-left">AUTO-FADE</th>
+                                <th class="p-3 text-left">REASON</th>
+                            </tr>
+                        </thead>
+                        <tbody id="autoFadeTable" class="divide-y divide-gray-800">
+                            <!-- Auto-fades injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAMES TAB -->
+        <div id="games" class="tab-content hidden">
+            <div class="mb-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold">GAME-BY-GAME BREAKDOWN v5.3</h2>
+                <button onclick="addGame()" class="px-4 py-2 bg-green-600 hover:bg-green-500 text-black font-bold rounded-lg transition">
+                    + ADD GAME
+                </button>
+            </div>
+            
+            <div id="gamesContainer" class="space-y-6">
+                <!-- Games injected by JS -->
+            </div>
+        </div>
+
+        <!-- PROPS TAB -->
+        <div id="props" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <!-- Player Search -->
+                <div class="lg:col-span-2 glass rounded-xl p-6">
+                    <h3 class="text-lg font-bold mb-4">PLAYER PROP ANALYZER</h3>
+                    <div class="flex gap-4 mb-4">
+                        <input type="text" id="playerSearch" placeholder="Search player..." class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:border-green-500 focus:outline-none">
+                        <button onclick="analyzePlayer()" class="px-6 py-2 bg-green-600 hover:bg-green-500 text-black font-bold rounded-lg">ANALYZE</button>
+                    </div>
+                    
+                    <!-- Player Card -->
+                    <div id="playerCard" class="hidden space-y-4">
+                        <div class="flex items-center gap-4 p-4 bg-gray-800 rounded-lg">
+                            <div class="w-16 h-16 bg-gradient-to-br from-gray-700 to-gray-600 rounded-full flex items-center justify-center text-2xl">👤</div>
+                            <div>
+                                <h4 class="text-xl font-bold" id="playerName">Player Name</h4>
+                                <p class="text-gray-400" id="playerTeam">Team • Position</p>
+                            </div>
+                            <div class="ml-auto text-right">
+                                <div class="text-2xl font-bold neon-green" id="confidenceScore">⭐⭐⭐⭐⭐</div>
+                                <div class="text-xs text-gray-400">CONFIDENCE</div>
+                            </div>
+                        </div>
+
+                        <!-- Stats Grid -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div class="bg-gray-800 p-3 rounded-lg text-center">
+                                <div class="text-xs text-gray-400">TOUCHES/G</div>
+                                <div class="text-xl font-bold mono" id="touchesPerGame">--</div>
+                            </div>
+                            <div class="bg-gray-800 p-3 rounded-lg text-center">
+                                <div class="text-xs text-gray-400">L10 HIT%</div>
+                                <div class="text-xl font-bold mono" id="l10HitRate">--</div>
+                            </div>
+                            <div class="bg-gray-800 p-3 rounded-lg text-center">
+                                <div class="text-xs text-gray-400">FLOOR %</div>
+                                <div class="text-xl font-bold mono" id="floorPercent">--</div>
+                            </div>
+                            <div class="bg-gray-800 p-3 rounded-lg text-center">
+                                <div class="text-xs text-gray-400">CUSHION</div>
+                                <div class="text-xl font-bold mono" id="cushionValue">--</div>
+                            </div>
+                        </div>
+
+                        <!-- Prop Lines -->
+                        <div class="space-y-2" id="propLines">
+                            <!-- Props injected by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Picks -->
+                <div class="glass rounded-xl p-6">
+                    <h3 class="text-lg font-bold mb-4 text-green-400">HIGH CONFIDENCE PLAYS</h3>
+                    <div class="space-y-3" id="highConfidencePlays">
+                        <!-- Plays injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Verification Table -->
+            <div class="glass rounded-xl p-6">
+                <h3 class="text-lg font-bold mb-4">DATA VERIFICATION STATUS</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-800">
+                            <tr>
+                                <th class="p-3 text-left">PLAYER</th>
+                                <th class="p-3 text-left">PROP</th>
+                                <th class="p-3 text-left">CLAIMED L5</th>
+                                <th class="p-3 text-left">VERIFIED</th>
+                                <th class="p-3 text-left">SOURCE</th>
+                                <th class="p-3 text-left">STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="verificationTable" class="divide-y divide-gray-800">
+                            <!-- Verifications injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- PARLAY BUILDER TAB -->
+        <div id="parlay" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Builder -->
+                <div class="lg:col-span-2 glass rounded-xl p-6">
+                    <h2 class="text-2xl font-bold mb-6">PARLAY BUILDER v5.3</h2>
+                    
+                    <!-- Legs Container -->
+                    <div id="parlayLegs" class="space-y-4 mb-6">
+                        <div class="text-center text-gray-500 py-8 border-2 border-dashed border-gray-700 rounded-lg">
+                            Click "Add Leg" to start building your parlay
+                        </div>
+                    </div>
+
+                    <button onclick="addParlayLeg()" class="w-full py-3 border-2 border-dashed border-gray-600 hover:border-green-500 text-gray-400 hover:text-green-400 rounded-lg font-bold transition mb-4">
+                        + ADD LEG
+                    </button>
+
+                    <!-- Parlay Stats -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-gray-800 rounded-lg">
+                        <div class="text-center">
+                            <div class="text-xs text-gray-400">TOTAL ODDS</div>
+                            <div class="text-2xl font-bold mono" id="totalOdds">+0</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-xs text-gray-400">IMPLIED PROB</div>
+                            <div class="text-2xl font-bold mono" id="impliedProb">0%</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-xs text-gray-400">RISK LEVEL</div>
+                            <div class="text-2xl font-bold mono" id="parlayRisk">LOW</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-xs text-gray-400">VALIDATION</div>
+                            <div class="text-2xl font-bold mono" id="parlayValid">✅</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Validation Checklist -->
+                <div class="glass rounded-xl p-6">
+                    <h3 class="text-lg font-bold mb-4 text-green-400">MANDATORY CHECKS</h3>
+                    <div class="space-y-2 text-sm" id="parlayChecks">
+                        <!-- Checks injected by JS -->
+                    </div>
+                    
+                    <div class="mt-6 p-4 bg-gray-800 rounded-lg">
+                        <div class="text-xs text-gray-400 mb-1">PARLAY GRADE</div>
+                        <div class="text-3xl font-black" id="parlayGrade">A+</div>
+                        <div class="text-xs text-gray-500 mt-1">Based on v5.3 criteria</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Saved Parlays -->
+            <div class="mt-6 glass rounded-xl p-6">
+                <h3 class="text-lg font-bold mb-4">SAVED PARLAYS</h3>
+                <div id="savedParlays" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Saved parlays injected by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- CALCULATORS TAB -->
+        <div id="calculator" class="tab-content hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Floor Calculator -->
+                <div class="glass rounded-xl p-6">
+                    <h3 class="text-lg font-bold mb-4 text-green-400">FLOOR ANALYZER</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="text-xs text-gray-400">PLAYER PROP LINE</label>
+                            <input type="number" id="floorLine" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="e.g., 20.5">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">10TH PERCENTILE (L20)</label>
+                            <input type="number" id="floor10th" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="e.g., 18">
+                        </div>
+                        <div class="calculator-display p-4 rounded-lg">
+                            <div class="text-xs text-gray-400">FLOOR %</div>
+                            <div class="text-3xl font-bold mono" id="floorResult">--</div>
+                            <div class="text-xs mt-2" id="floorStatus">Enter values</div>
+                        </div>
+                        <button onclick="calculateFloor()" class="w-full py-2 bg-green-600 hover:bg-green-500 text-black font-bold rounded transition">CALCULATE</button>
+                    </div>
+                </div>
+
+                <!-- Cushion Calculator -->
+                <div class="glass rounded-xl p-6">
+                    <h3 class="text-lg font-bold mb-4 text-yellow-400">CUSHION CALCULATOR</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="text-xs text-gray-400">PROJECTION</label>
+                            <input type="number" id="cushionProj" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="e.g., 23.8">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">BOOK LINE</label>
+                            <input type="number" id="cushionLine" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="e.g., 20.5">
+                        </div>
+                        <div class="calculator-display p-4 rounded-lg">
+                            <div class="text-xs text-gray-400">CUSHION</div>
+                            <div class="text-3xl font-bold mono" id="cushionResult">--</div>
+                            <div class="text-xs mt-2" id="cushionStatus">Min: 1.5 for parlays</div>
+                        </div>
+                        <button onclick="calculateCushion()" class="w-full py-2 bg-yellow-600 hover:bg-yellow-500 text-black font-bold rounded transition">CALCULATE</button>
+                    </div>
+                </div>
+
+                <!-- Blowout Risk -->
+                <div class="glass rounded-xl p-6">
+                    <h3 class="text-lg font-bold mb-4 text-red-400">BLOWOUT CALCULATOR</h3>
+                    <div class="space-y-3">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" class="blowout-factor" data-value="25">
+                            <span class="text-sm">Spread >12 (+25%)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" class="blowout-factor" data-value="15">
+                            <span class="text-sm">Fav on 2+ rest (+15%)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" class="blowout-factor" data-value="20">
+                            <span class="text-sm">Dog on B2B (+20%)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" class="blowout-factor" data-value="15">
+                            <span class="text-sm">Depth adv 8+ vs 6- (+15%)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" class="blowout-factor" data-value="10">
+                            <span class="text-sm">8+ game losing streak (+10%)</span>
+                        </label>
+                        <div class="calculator-display p-4 rounded-lg mt-4">
+                            <div class="text-xs text-gray-400">BLOWOUT RISK</div>
+                            <div class="text-3xl font-bold mono" id="blowoutResult">0%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Touches Projector -->
+                <div class="glass rounded-xl p-6 lg:col-span-2">
+                    <h3 class="text-lg font-bold mb-4 text-blue-400">TOUCHES-BASED PROJECTION</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="text-xs text-gray-400">TOUCHES/G</label>
+                            <input type="number" id="projTouches" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="80">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">PTS/TOUCH</label>
+                            <input type="number" id="projPtsPerTouch" step="0.01" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="0.28">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">AST/TOUCH</label>
+                            <input type="number" id="projAstPerTouch" step="0.01" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="0.12">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">REB/TOUCH</label>
+                            <input type="number" id="projRebPerTouch" step="0.01" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="0.05">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 mt-4">
+                        <div class="calculator-display p-4 rounded-lg text-center">
+                            <div class="text-xs text-gray-400">PROJ PTS</div>
+                            <div class="text-2xl font-bold mono text-green-400" id="projResultPTS">--</div>
+                        </div>
+                        <div class="calculator-display p-4 rounded-lg text-center">
+                            <div class="text-xs text-gray-400">PROJ AST</div>
+                            <div class="text-2xl font-bold mono text-yellow-400" id="projResultAST">--</div>
+                        </div>
+                        <div class="calculator-display p-4 rounded-lg text-center">
+                            <div class="text-xs text-gray-400">PROJ REB</div>
+                            <div class="text-2xl font-bold mono text-blue-400" id="projResultREB">--</div>
+                        </div>
+                    </div>
+                    <button onclick="calculateTouchesProjection()" class="w-full mt-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded transition">CALCULATE PROJECTION</button>
+                </div>
+
+                <!-- Kelly Criterion -->
+                <div class="glass rounded-xl p-6">
+                    <h3 class="text-lg font-bold mb-4 text-purple-400">KELLY CRITERION</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="text-xs text-gray-400">BANKROLL ($)</label>
+                            <input type="number" id="kellyBankroll" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="1000">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">ODDS (American)</label>
+                            <input type="number" id="kellyOdds" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="+200">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">WIN PROBABILITY (%)</label>
+                            <input type="number" id="kellyProb" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 mt-1" placeholder="45">
+                        </div>
+                        <div class="calculator-display p-4 rounded-lg">
+                            <div class="text-xs text-gray-400">KELLY %</div>
+                            <div class="text-2xl font-bold mono" id="kellyResult">--</div>
+                            <div class="text-xs text-gray-400 mt-1">BET AMOUNT</div>
+                            <div class="text-xl font-bold mono text-green-400" id="kellyAmount">--</div>
+                        </div>
+                        <button onclick="calculateKelly()" class="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded transition">CALCULATE</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div id="legModal" class="fixed inset-0 bg-black bg-opacity-80 hidden z-50 flex items-center justify-center p-4">
+        <div class="glass rounded-xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4">Add Parlay Leg</h3>
+            <div class="space-y-4">
+                <input type="text" id="legPlayer" placeholder="Player Name" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2">
+                <select id="legProp" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2">
+                    <option value="PTS">Points</option>
+                    <option value="REB">Rebounds</option>
+                    <option value="AST">Assists</option>
+                    <option value="3PT">3-Pointers</option>
+                    <option value="BLK">Blocks</option>
+                    <option value="STL">Steals</option>
+                    <option value="P+R">Points + Rebounds</option>
+                    <option value="P+A">Points + Assists</option>
+                    <option value="R+A">Rebounds + Assists</option>
+                    <option value="P+A+R">Points + Assists + Rebounds</option>
+                </select>
+                <input type="number" id="legLine" placeholder="Line (e.g., 20.5)" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2">
+                <select id="legSide" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2">
+                    <option value="OVER">Over</option>
+                    <option value="UNDER">Under</option>
+                </select>
+                <select id="legTier" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2">
+                    <option value="1">Tier 1 (Anchor)</option>
+                    <option value="2">Tier 2 (Safe)</option>
+                    <option value="3">Tier 3 (Standard)</option>
+                </select>
+                <input type="number" id="legOdds" placeholder="Odds (e.g., -110)" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2">
+                <button onclick="saveLeg()" class="w-full py-2 bg-green-600 text-black font-bold rounded">ADD LEG</button>
+                <button onclick="closeLegModal()" class="w-full py-2 bg-gray-700 text-white rounded">CANCEL</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Store
+        const store = {
+            checklist: {
+                hardcoded: [
+                    { id: 1, text: "No spreads > -8.5", checked: false, critical: true },
+                    { id: 2, text: "No more than 1 'HIGH INTEGRATION RISK' team per parlay", checked: false, critical: true },
+                    { id: 3, text: "Max 1 'blowout risk' star player prop per parlay (spread >10)", checked: false, critical: true },
+                    { id: 4, text: "Max 1 blowout-sensitive prop per parlay (REB/AST big men, PR/PAR)", checked: false, critical: true },
+                    { id: 5, text: "Line movement >6 pts from open = re-evaluate or pass", checked: false, critical: true },
+                    { id: 6, text: "Prop line movement >2 pts = trap warning, not value", checked: false, critical: true },
+                    { id: 7, text: "Public % >75% = VERIFY REASON (don't auto-fade)", checked: false, critical: true },
+                    { id: 8, text: "SEASON-LONG ABSENCE: Don't double-count injury impact (20+ games out = priced in)", checked: false, critical: true }
+                ],
+                verification: [
+                    { id: 9, text: "L5/L10/L20 hit rates VERIFIED from Basketball-Reference/StatMuse (no estimates)", checked: false },
+                    { id: 10, text: "Sample size minimums - H2H (5 games), Season (20 games)", checked: false },
+                    { id: 11, text: "B2B adjustment - -15% REB projection for B2B big men", checked: false },
+                    { id: 12, text: "Compound prop ban - PR/PAR only if BOTH components >70% hit rate", checked: false },
+                    { id: 13, text: "Floor Analysis - 10th percentile outcome must be >50% of line", checked: false },
+                    { id: 14, text: "Foul risk check for B2B big men (track foul rate L5)", checked: false }
+                ],
+                v53: [
+                    { id: 15, text: "Injury Management Auto-Fade - Questionable + B2B + 'Injury Management' = DO NOT BET", checked: false, new: true },
+                    { id: 16, text: "Team Chaos Adjustment - 5+ starters out = reduce role player props 30%", checked: false, new: true },
+                    { id: 17, text: "Player Touches Analysis - Touches > Usage Rate for predictive value (0.86 vs 0.71 correlation)", checked: false, new: true },
+                    { id: 18, text: "Floor Verification - 10th percentile based on 20-game sample", checked: false, new: true }
+                ]
+            },
+            teams: [
+                { name: "Cleveland Cavaliers", lastGame: "Feb 9", rest: 10, injuries: "Mobley (Out)", returning: "Mobley", risk: "MED", chem: "B+", depth: 7 },
+                { name: "Brooklyn Nets", lastGame: "Feb 11", rest: 8, injuries: "Claxton, MPJ", returning: "None", risk: "LOW", chem: "B", depth: 4 },
+                { name: "Boston Celtics", lastGame: "Feb 11", rest: 8, injuries: "Tatum (Out)", returning: "None", risk: "HIGH", chem: "C+", depth: 6 },
+                { name: "Golden State Warriors", lastGame: "Feb 11", rest: 8, injuries: "Curry, Butler, Porzingis", returning: "None", risk: "MAX", chem: "D", depth: 3 },
+                { name: "Detroit Pistons", lastGame: "Feb 11", rest: 8, injuries: "Ivey (Traded)", returning: "None", risk: "MED", chem: "B", depth: 6 }
+            ],
+            autoFades: [
+                { player: "Evan Mobley", status: "Probable", b2b: "N", injMgmt: "Y", fade: "MONITOR", reason: "Minutes limit likely" },
+                { player: "Stephen Curry", status: "Out", b2b: "N", injMgmt: "Y", fade: "YES", reason: "Do not bet until confirmed playing" },
+                { player: "Jayson Tatum", status: "Out", b2b: "N", injMgmt: "Y", fade: "YES", reason: "Season-long absence" }
+            ],
+            games: [
+                { 
+                    id: 1, 
+                    away: "Brooklyn Nets", 
+                    home: "Cleveland Cavaliers", 
+                    time: "7:00 PM", 
+                    spread: "CLE -8.5", 
+                    total: "220.5",
+                    spreadPred: "CLE -9",
+                    totalPred: "Under",
+                    confidence: 4,
+                    intRisk: "MED",
+                    blowoutRisk: 35,
+                    depthAdv: "CLE +4"
+                },
+                { 
+                    id: 2, 
+                    away: "Boston Celtics", 
+                    home: "Golden State Warriors", 
+                    time: "10:00 PM", 
+                    spread: "BOS -6.5", 
+                    total: "225.5",
+                    spreadPred: "BOS -7",
+                    totalPred: "Under",
+                    confidence: 3,
+                    intRisk: "HIGH",
+                    blowoutRisk: 45,
+                    depthAdv: "BOS +5"
+                }
+            ],
+            players: {
+                "Cade Cunningham": {
+                    team: "Detroit Pistons",
+                    position: "PG",
+                    touches: 85.2,
+                    timeOfPoss: 6.8,
+                    ptsPerTouch: 0.28,
+                    astPerTouch: 0.12,
+                    rebPerTouch: 0.05,
+                    l10: { pts: 80, ast: 90, reb: 60 },
+                    floor: { pts: 18, ast: 8, reb: 4 },
+                    lines: { pts: 20.5, ast: 8.5, reb: 4.5 },
+                    h2h: { "TOR": { games: 8, ptsAvg: 24.1, hitRate: 75 } },
+                    confidence: 5
+                },
+                "Donovan Mitchell": {
+                    team: "Cleveland Cavaliers",
+                    position: "SG",
+                    touches: 78.5,
+                    timeOfPoss: 5.9,
+                    ptsPerTouch: 0.37,
+                    astPerTouch: 0.10,
+                    rebPerTouch: 0.03,
+                    l10: { pts: 90, ast: 60, reb: 40 },
+                    floor: { pts: 22, ast: 6, reb: 2 },
+                    lines: { pts: 26.5, ast: 7.5, reb: 3.5 },
+                    h2h: { "BKN": { games: 12, ptsAvg: 28.4, hitRate: 83 } },
+                    confidence: 4
+                }
+            },
+            parlay: {
+                legs: [],
+                maxLegs: 5
+            },
+            savedParlays: []
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            renderChecklist();
+            renderInjuryMatrix();
+            renderGames();
+            renderAutoFades();
+            renderHighConfidence();
+            renderParlayChecks();
+            updateDate();
+            
+            // Blowout calculator listeners
+            document.querySelectorAll('.blowout-factor').forEach(cb => {
+                cb.addEventListener('change', calculateBlowout);
+            });
+        });
+
+        function updateDate() {
+            const today = new Date();
+            const options = { month: 'short', day: 'numeric', year: 'numeric' };
+            document.getElementById('currentDate').textContent = today.toLocaleDateString('en-US', options).toUpperCase();
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById(tabName).classList.remove('hidden');
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-gray-400');
+            });
+            document.querySelector(`[data-tab="${tabName}"]`).classList.add('tab-active');
+            document.querySelector(`[data-tab="${tabName}"]`).classList.remove('text-gray-400');
+        }
+
+        // Checklist Functions
+        function renderChecklist() {
+            const hardcodedContainer = document.getElementById('hardcodedRules');
+            const verificationContainer = document.getElementById('verificationRules');
+            const newContainer = document.getElementById('newAdditions');
+
+            hardcodedContainer.innerHTML = store.checklist.hardcoded.map(rule => `
+                <div class="checklist-item flex items-center gap-3 p-3 rounded cursor-pointer ${rule.checked ? 'checked' : 'bg-gray-800'}" onclick="toggleRule(${rule.id})">
+                    <div class="w-5 h-5 rounded border-2 ${rule.checked ? 'bg-green-500 border-green-500' : 'border-gray-500'} flex items-center justify-center">
+                        ${rule.checked ? '✓' : ''}
+                    </div>
+                    <span class="text-sm ${rule.checked ? 'line-through opacity-50' : ''}">${rule.text}</span>
+                    ${rule.critical ? '<span class="ml-auto text-xs bg-red-900 text-red-300 px-2 py-1 rounded">CRITICAL</span>' : ''}
+                </div>
+            `).join('');
+
+            verificationContainer.innerHTML = store.checklist.verification.map(rule => `
+                <div class="checklist-item flex items-center gap-3 p-3 rounded cursor-pointer ${rule.checked ? 'checked' : 'bg-gray-800'}" onclick="toggleRule(${rule.id})">
+                    <div class="w-5 h-5 rounded border-2 ${rule.checked ? 'bg-yellow-500 border-yellow-500' : 'border-gray-500'} flex items-center justify-center">
+                        ${rule.checked ? '✓' : ''}
+                    </div>
+                    <span class="text-sm ${rule.checked ? 'line-through opacity-50' : ''}">${rule.text}</span>
+                </div>
+            `).join('');
+
+            newContainer.innerHTML = store.checklist.v53.map(rule => `
+                <div class="checklist-item flex items-center gap-3 p-4 rounded cursor-pointer ${rule.checked ? 'checked' : 'bg-gray-800'} border border-green-900" onclick="toggleRule(${rule.id})">
+                    <div class="w-5 h-5 rounded border-2 ${rule.checked ? 'bg-green-500 border-green-500' : 'border-gray-500'} flex items-center justify-center">
+                        ${rule.checked ? '✓' : ''}
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold ${rule.checked ? 'line-through opacity-50' : 'text-green-400'}">${rule.text}</div>
+                        <div class="text-xs text-gray-500 mt-1">NEW v5.3</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleRule(id) {
+            const allRules = [...store.checklist.hardcoded, ...store.checklist.verification, ...store.checklist.v53];
+            const rule = allRules.find(r => r.id === id);
+            if (rule) {
+                rule.checked = !rule.checked;
+                renderChecklist();
+            }
+        }
+
+        // Injury Matrix Functions
+        function renderInjuryMatrix() {
+            const tbody = document.getElementById('injuryMatrix');
+            tbody.innerHTML = store.teams.map((team, idx) => `
+                <tr class="hover:bg-gray-800 transition">
+                    <td class="p-3 font-bold">${team.name}</td>
+                    <td class="p-3 text-gray-400">${team.lastGame}</td>
+                    <td class="p-3 mono">${team.rest} days</td>
+                    <td class="p-3 text-red-400 text-xs">${team.injuries}</td>
+                    <td class="p-3 text-green-400 text-xs">${team.returning}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-1 rounded text-xs font-bold ${getRiskClass(team.risk)}">${team.risk}</span>
+                    </td>
+                    <td class="p-3 mono">${team.chem}</td>
+                    <td class="p-3 mono">${team.depth}/10</td>
+                    <td class="p-3">
+                        <button onclick="editTeam(${idx})" class="text-blue-400 hover:text-blue-300 text-xs">EDIT</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function getRiskClass(risk) {
+            if (risk === 'MAX' || risk === 'HIGH') return 'bg-red-900 text-red-300';
+            if (risk === 'MED') return 'bg-yellow-900 text-yellow-300';
+            return 'bg-green-900 text-green-300';
+        }
+
+        function renderAutoFades() {
+            const tbody = document.getElementById('autoFadeTable');
+            tbody.innerHTML = store.autoFades.map(fade => `
+                <tr class="hover:bg-gray-800">
+                    <td class="p-3 font-bold">${fade.player}</td>
+                    <td class="p-3">${fade.status}</td>
+                    <td class="p-3 mono">${fade.b2b}</td>
+                    <td class="p-3">${fade.injMgmt}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-1 rounded text-xs font-bold ${fade.fade === 'YES' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'}">${fade.fade}</span>
+                    </td>
+                    <td class="p-3 text-xs text-gray-400">${fade.reason}</td>
+                </tr>
+            `).join('');
+        }
+
+        function addTeam() {
+            const name = prompt("Team Name:");
+            if (name) {
+                store.teams.push({
+                    name, lastGame: "Feb 11", rest: 8, injuries: "", returning: "None", risk: "LOW", chem: "B", depth: 5
+                });
+                renderInjuryMatrix();
+            }
+        }
+
+        // Games Functions
+        function renderGames() {
+            const container = document.getElementById('gamesContainer');
+            container.innerHTML = store.games.map(game => `
+                <div class="glass rounded-xl p-6 slide-in">
+                    <div class="flex flex-wrap justify-between items-start mb-4">
+                        <div>
+                            <div class="text-sm text-gray-400 mb-1">${game.time} EST</div>
+                            <h3 class="text-xl font-bold">${game.away} @ ${game.home}</h3>
+                            <div class="text-sm text-gray-400 mt-1">Spread: ${game.spread} | Total: ${game.total}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-3xl font-bold star-rating">${'⭐'.repeat(game.confidence)}</div>
+                            <div class="text-xs text-gray-400 mt-1">CONFIDENCE</div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                        <div class="bg-gray-800 p-3 rounded">
+                            <div class="text-xs text-gray-400">SPREAD PRED</div>
+                            <div class="font-bold text-green-400">${game.spreadPred}</div>
+                        </div>
+                        <div class="bg-gray-800 p-3 rounded">
+                            <div class="text-xs text-gray-400">TOTAL PRED</div>
+                            <div class="font-bold ${game.totalPred === 'Over' ? 'text-green-400' : 'text-red-400'}">${game.totalPred}</div>
+                        </div>
+                        <div class="bg-gray-800 p-3 rounded">
+                            <div class="text-xs text-gray-400">INT RISK</div>
+                            <div class="font-bold ${getRiskColor(game.intRisk)}">${game.intRisk}</div>
+                        </div>
+                        <div class="bg-gray-800 p-3 rounded">
+                            <div class="text-xs text-gray-400">BLOWOUT RISK</div>
+                            <div class="font-bold ${game.blowoutRisk > 40 ? 'text-red-400' : game.blowoutRisk > 25 ? 'text-yellow-400' : 'text-green-400'}">${game.blowoutRisk}%</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 text-sm">
+                        <div class="flex items-center gap-2">
+                            <span class="text-gray-400">Depth Advantage:</span>
+                            <span class="font-mono">${game.depthAdv}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getRiskColor(risk) {
+            if (risk === 'MAX') return 'text-red-500';
+            if (risk === 'HIGH') return 'text-orange-500';
+            if (risk === 'MED') return 'text-yellow-500';
+            return 'text-green-500';
+        }
+
+        function addGame() {
+            const away = prompt("Away Team:");
+            const home = prompt("Home Team:");
+            if (away && home) {
+                store.games.push({
+                    id: store.games.length + 1,
+                    away, home, time: "7:00 PM", spread: "PK", total: "220",
+                    spreadPred: "PK", totalPred: "Over", confidence: 3,
+                    intRisk: "LOW", blowoutRisk: 20, depthAdv: "Even"
+                });
+                renderGames();
+            }
+        }
+
+        // Player Analysis
+        function analyzePlayer() {
+            const search = document.getElementById('playerSearch').value;
+            const player = store.players[search];
+            
+            if (player) {
+                document.getElementById('playerCard').classList.remove('hidden');
+                document.getElementById('playerName').textContent = search;
+                document.getElementById('playerTeam').textContent = `${player.team} • ${player.position}`;
+                document.getElementById('confidenceScore').textContent = '⭐'.repeat(player.confidence);
+                
+                document.getElementById('touchesPerGame').textContent = player.touches;
+                document.getElementById('l10HitRate').textContent = player.l10.pts + '%';
+                document.getElementById('floorPercent').textContent = Math.round((player.floor.pts / player.lines.pts) * 100) + '%';
+                document.getElementById('cushionValue').textContent = (player.touches * player.ptsPerTouch - player.lines.pts).toFixed(1);
+
+                // Render prop lines
+                const propsDiv = document.getElementById('propLines');
+                propsDiv.innerHTML = Object.entries(player.lines).map(([prop, line]) => {
+                    const proj = prop === 'pts' ? player.touches * player.ptsPerTouch :
+                                prop === 'ast' ? player.touches * player.astPerTouch :
+                                player.touches * player.rebPerTouch;
+                    const hitRate = player.l10[prop] || 70;
+                    const floor = player.floor[prop] || 0;
+                    const floorPct = Math.round((floor / line) * 100);
+                    
+                    return `
+                        <div class="flex items-center justify-between p-3 bg-gray-800 rounded-lg">
+                            <div>
+                                <div class="font-bold uppercase">${prop} ${line}</div>
+                                <div class="text-xs text-gray-400">Proj: ${proj.toFixed(1)} | L10: ${hitRate}% | Floor: ${floor}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-lg font-bold ${floorPct > 50 ? 'text-green-400' : 'text-red-400'}">${floorPct}%</div>
+                                <div class="text-xs text-gray-400">FLOOR</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                alert("Player not found. Try: Cade Cunningham, Donovan Mitchell");
+            }
+        }
+
+        function renderHighConfidence() {
+            const container = document.getElementById('highConfidencePlays');
+            const plays = [
+                { player: "Cade Cunningham", prop: "PTS 20+", line: 20.5, hitRate: 80, floor: 90, conf: 5 },
+                { player: "Cade Cunningham", prop: "AST 8+", line: 8.5, hitRate: 90, floor: 114, conf: 5 },
+                { player: "Donovan Mitchell", prop: "PTS 25+", line: 26.5, hitRate: 90, floor: 88, conf: 4 },
+                { player: "Alperen Sengun", prop: "PTS 20+", line: 19.5, hitRate: 80, floor: 106, conf: 5 }
+            ];
+
+            container.innerHTML = plays.map(play => `
+                <div class="p-3 bg-gray-800 rounded-lg border-l-4 ${play.floor > 50 ? 'border-green-500' : 'border-yellow-500'}">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="font-bold text-sm">${play.player}</div>
+                            <div class="text-xs text-gray-400">${play.prop}</div>
+                        </div>
+                        <div class="star-rating text-xs">${'⭐'.repeat(play.conf)}</div>
+                    </div>
+                    <div class="flex justify-between items-center mt-2 text-xs">
+                        <span class="text-gray-400">L10: ${play.hitRate}%</span>
+                        <span class="${play.floor > 50 ? 'text-green-400' : 'text-yellow-400'}">Floor: ${play.floor}%</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Parlay Builder
+        function addParlayLeg() {
+            document.getElementById('legModal').classList.remove('hidden');
+        }
+
+        function closeLegModal() {
+            document.getElementById('legModal').classList.add('hidden');
+        }
+
+        function saveLeg() {
+            const leg = {
+                player: document.getElementById('legPlayer').value,
+                prop: document.getElementById('legProp').value,
+                line: parseFloat(document.getElementById('legLine').value),
+                side: document.getElementById('legSide').value,
+                tier: document.getElementById('legTier').value,
+                odds: parseInt(document.getElementById('legOdds').value) || -110
+            };
+
+            if (leg.player && leg.line) {
+                store.parlay.legs.push(leg);
+                renderParlay();
+                closeLegModal();
+                
+                // Clear inputs
+                document.getElementById('legPlayer').value = '';
+                document.getElementById('legLine').value = '';
+                document.getElementById('legOdds').value = '';
+            }
+        }
+
+        function renderParlay() {
+            const container = document.getElementById('parlayLegs');
+            
+            if (store.parlay.legs.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8 border-2 border-dashed border-gray-700 rounded-lg">Click "Add Leg" to start building your parlay</div>';
+            } else {
+                container.innerHTML = store.parlay.legs.map((leg, idx) => `
+                    <div class="flex items-center justify-between p-4 bg-gray-800 rounded-lg border-l-4 ${leg.tier === '1' ? 'border-green-500' : leg.tier === '2' ? 'border-yellow-500' : 'border-gray-500'}">
+                        <div>
+                            <div class="font-bold">${leg.player} ${leg.side} ${leg.line} ${leg.prop}</div>
+                            <div class="text-xs text-gray-400">Tier ${leg.tier} • ${leg.odds > 0 ? '+' + leg.odds : leg.odds}</div>
+                        </div>
+                        <button onclick="removeLeg(${idx})" class="text-red-400 hover:text-red-300 text-xl">×</button>
+                    </div>
+                `).join('');
+            }
+
+            updateParlayStats();
+        }
+
+        function removeLeg(idx) {
+            store.parlay.legs.splice(idx, 1);
+            renderParlay();
+        }
+
+        function updateParlayStats() {
+            const legs = store.parlay.legs;
+            let totalOdds = 1;
+            let riskScore = 0;
+
+            legs.forEach(leg => {
+                const odds = leg.odds;
+                if (odds < 0) {
+                    totalOdds *= (100 / Math.abs(odds)) + 1;
+                } else {
+                    totalOdds *= (odds / 100) + 1;
+                }
+                
+                riskScore += leg.tier === '1' ? 1 : leg.tier === '2' ? 2 : 3;
+            });
+
+            const americanOdds = totalOdds > 2 ? Math.round((totalOdds - 1) * 100) : Math.round(-100 / (totalOdds - 1));
+            const impliedProb = Math.round((1 / totalOdds) * 100);
+            
+            document.getElementById('totalOdds').textContent = americanOdds > 0 ? '+' + americanOdds : americanOdds;
+            document.getElementById('impliedProb').textContent = impliedProb + '%';
+            
+            const riskLevel = riskScore <= 3 ? 'LOW' : riskScore <= 6 ? 'MED' : 'HIGH';
+            document.getElementById('parlayRisk').textContent = riskLevel;
+            document.getElementById('parlayRisk').className = 'text-2xl font-bold mono ' + (riskLevel === 'LOW' ? 'text-green-400' : riskLevel === 'MED' ? 'text-yellow-400' : 'text-red-400');
+
+            validateParlay();
+        }
+
+        function renderParlayChecks() {
+            const checks = [
+                "No more than 1 blowout risk star prop (>60%)",
+                "Max 1 blowout-sensitive prop per parlay",
+                "No PR/PAR props if blowout risk >40%",
+                "At least 2 anchor line legs",
+                "All L10 hit rates verified",
+                "Floor analysis >50% for all legs",
+                "Max 3 legs (4+ only if 75%+ L10)",
+                "NEW v5.3: No Injury Management auto-fades",
+                "NEW v5.3: No Team Chaos role players",
+                "NEW v5.3: Touches data verified"
+            ];
+
+            document.getElementById('parlayChecks').innerHTML = checks.map((check, idx) => `
+                <label class="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-gray-800">
+                    <input type="checkbox" class="parlay-check" onchange="validateParlay()">
+                    <span class="text-xs ${check.includes('NEW') ? 'text-green-400' : 'text-gray-300'}">${check}</span>
+                </label>
+            `).join('');
+        }
+
+        function validateParlay() {
+            const checks = document.querySelectorAll('.parlay-check');
+            const checked = Array.from(checks).filter(c => c.checked).length;
+            const total = checks.length;
+            const percentage = (checked / total) * 100;
+            
+            let grade = 'F';
+            if (percentage >= 90) grade = 'A+';
+            else if (percentage >= 80) grade = 'A';
+            else if (percentage >= 70) grade = 'B';
+            else if (percentage >= 60) grade = 'C';
+            else if (percentage >= 50) grade = 'D';
+
+            document.getElementById('parlayGrade').textContent = grade;
+            document.getElementById('parlayGrade').className = 'text-3xl font-black ' + 
+                (grade.startsWith('A') ? 'text-green-400' : grade === 'B' ? 'text-yellow-400' : 'text-red-400');
+            
+            document.getElementById('parlayValid').textContent = percentage >= 70 ? '✅' : '❌';
+        }
+
+        // Calculators
+        function calculateFloor() {
+            const line = parseFloat(document.getElementById('floorLine').value);
+            const floor10th = parseFloat(document.getElementById('floor10th').value);
+            
+            if (line && floor10th) {
+                const pct = (floor10th / line) * 100;
+                document.getElementById('floorResult').textContent = pct.toFixed(1) + '%';
+                document.getElementById('floorStatus').textContent = pct > 50 ? '✅ PASS - Floor >50%' : '❌ FAIL - Floor <50%';
+                document.getElementById('floorStatus').className = 'text-xs mt-2 ' + (pct > 50 ? 'text-green-400' : 'text-red-400');
+            }
+        }
+
+        function calculateCushion() {
+            const proj = parseFloat(document.getElementById('cushionProj').value);
+            const line = parseFloat(document.getElementById('cushionLine').value);
+            
+            if (proj && line) {
+                const cushion = proj - line;
+                document.getElementById('cushionResult').textContent = cushion.toFixed(1);
+                document.getElementById('cushionStatus').textContent = cushion >= 1.5 ? '✅ PASS - Cushion ≥1.5' : '⚠️ LOW - Cushion <1.5';
+                document.getElementById('cushionStatus').className = 'text-xs mt-2 ' + (cushion >= 1.5 ? 'text-green-400' : 'text-yellow-400');
+            }
+        }
+
+        function calculateBlowout() {
+            const checkboxes = document.querySelectorAll('.blowout-factor:checked');
+            let total = 0;
+            checkboxes.forEach(cb => total += parseInt(cb.dataset.value));
+            document.getElementById('blowoutResult').textContent = total + '%';
+            document.getElementById('blowoutResult').className = 'text-3xl font-bold mono ' + 
+                (total > 40 ? 'text-red-400' : total > 25 ? 'text-yellow-400' : 'text-green-400');
+        }
+
+        function calculateTouchesProjection() {
+            const touches = parseFloat(document.getElementById('projTouches').value) || 0;
+            const ptsPer = parseFloat(document.getElementById('projPtsPerTouch').value) || 0;
+            const astPer = parseFloat(document.getElementById('projAstPerTouch').value) || 0;
+            const rebPer = parseFloat(document.getElementById('projRebPerTouch').value) || 0;
+
+            document.getElementById('projResultPTS').textContent = (touches * ptsPer).toFixed(1);
+            document.getElementById('projResultAST').textContent = (touches * astPer).toFixed(1);
+            document.getElementById('projResultREB').textContent = (touches * rebPer).toFixed(1);
+        }
+
+        function calculateKelly() {
+            const bankroll = parseFloat(document.getElementById('kellyBankroll').value);
+            const odds = parseInt(document.getElementById('kellyOdds').value);
+            const prob = parseFloat(document.getElementById('kellyProb').value) / 100;
+
+            if (bankroll && odds && prob) {
+                const decimalOdds = odds > 0 ? (odds / 100) + 1 : (100 / Math.abs(odds)) + 1;
+                const kelly = ((decimalOdds * prob - 1) / (decimalOdds - 1)) * 100;
+                const kellyFraction = kelly / 4; // Quarter Kelly for safety
+
+                document.getElementById('kellyResult').textContent = kelly.toFixed(2) + '%';
+                document.getElementById('kellyAmount').textContent = '$' + (bankroll * (kellyFraction / 100)).toFixed(2);
+            }
+        }
+
+        function toggleAuditMode() {
+            alert("Audit Mode activated! Post-game validation template ready.");
+        }
+    </script>
+</body>
+</html>
